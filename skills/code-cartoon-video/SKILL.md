@@ -1,6 +1,6 @@
 ---
 name: code-cartoon-video
-description: Build a code-driven 2D cartoon video from an empty folder (HyperFrames, FFmpeg, ElevenLabs): style measurement, stills, storyboard, voiceover, animation, camera, SFX, QA, render, and reuse.
+description: Build a code-driven 2D cartoon video from an empty folder (HyperFrames, FFmpeg, free Microsoft edge-tts voices or optional ElevenLabs): style measurement, stills, storyboard, voiceover, animation, camera, SFX, QA, render, and reuse.
 ---
 
 # Code-Driven Cartoon Video (A to Z)
@@ -36,11 +36,12 @@ Where this says "channel skill", Claude users save a skill folder; Codex users s
 
 | Tool | Role |
 |---|---|
-| Coding agent: the agent Code (desktop app, Code tab) or Codex (CLI / app / IDE) | The agent that writes and runs everything. The video used the agent Code on a paid the agent plan (~$20/month Pro); Codex needs a ChatGPT/OpenAI plan or API key. Check current pricing. |
+| Coding agent: Claude Code (desktop app, Code tab) or Codex (CLI / app / IDE) | The agent that writes and runs everything. The video used Claude Code on a paid Claude plan (~$20/month Pro); Codex needs a ChatGPT/OpenAI plan or API key. Check current pricing. |
 | HyperFrames (HeyGen, open source, Apache 2.0) | Renders HTML compositions to deterministic MP4 via headless Chrome + FFmpeg. **[Added]** Requires Node.js 22+ and FFmpeg. |
 | FFmpeg | Encoding, audio mixing, frame extraction for contact sheets. |
 | Node.js | Runtime for HyperFrames. |
-| ElevenLabs | Voiceover (video cites ~$6/month Starter tier; check current pricing). |
+| edge-tts (free, default) | **[Added]** Free voiceover with Microsoft neural voices, no account or API key: `pip install edge-tts`. Uses Microsoft's online read-aloud service, so it needs internet. |
+| ElevenLabs (optional, paid) | Voiceover used in the tutorial (~$6/month Starter tier; check current pricing). Use it only if you want its voices. |
 | Pixabay (or similar) | Free sound effects (clock tick, footsteps, etc.). **[Added]** Check each file's license. |
 
 **[Added] HyperFrames quick facts**
@@ -53,13 +54,15 @@ Where this says "channel skill", Claude users save a skill folder; Codex users s
 
 ## 2. Phase 1: Empty folder and environment setup
 
-1. Open your coding agent (the agent desktop > **Code** tab, or Codex CLI/app) and select a NEW EMPTY folder.
+1. Open your coding agent (Claude desktop > **Code** tab, or Codex CLI/app) and select a NEW EMPTY folder.
 2. **Keep the folder out of OneDrive / iCloud / Dropbox.** Sync causes slowdowns, storage bloat, and file conflicts (renders create many large files).
 3. Send the environment-check prompt (Prompt 1 below).
 4. Confirm at the end: Node.js (22+), FFmpeg, HyperFrames installed and `doctor` passes.
 
 **Prompt 1: Environment check**
 > I'm a beginner. Check what's missing on my machine to make code animations: Node.js, FFmpeg, and HyperFrames. Install what's missing, explain each step in one sentence before doing it, and tell me at the end what is ready.
+
+**[Added]** If using free voices, also have the agent install `edge-tts` (`pip install edge-tts`) and confirm it can list voices.
 
 ---
 
@@ -104,13 +107,36 @@ Gate: user approves the full still sequence (this is the cheapest point to chang
 
 **[Added] Shot-list template** (keep in `shots.md`): shot #, one-line action, camera (wide/close/OTS), duration (s), narration line, SFX cues, color state (full / desaturated).
 
-### 4.3 Voiceover with ElevenLabs
+### 4.3 Voiceover (free by default, ElevenLabs optional)
+Pick ONE voice engine for the whole series and keep it consistent:
+
+| Engine | Cost | Notes |
+|---|---|---|
+| **edge-tts** (default) | Free, no key | Microsoft neural voices through the `edge-tts` Python package. Needs internet. |
+| Azure Speech (official Microsoft) | Free tier, then paid | Needs an Azure account and key; check current free-tier limits. |
+| Piper or another open-source offline TTS | Free | Works offline; check which languages have voices. |
+| ElevenLabs | Paid (tutorial used Starter) | The tutorial's choice; best for expressive voices. |
+
+**Free workflow with edge-tts [Added]**
+```bash
+pip install edge-tts                      # add --break-system-packages if pip refuses
+edge-tts --list-voices | grep -E "ar-EG|en-US"   # find voices
+edge-tts --voice ar-EG-ShakirNeural --text "النص هنا" --write-media audio/vo/vo_01.mp3 --write-subtitles audio/vo/vo_01.vtt
+edge-tts --voice en-US-GuyNeural --rate=-5% --text "Text here" --write-media audio/vo/vo_01.mp3
+```
+- Good starting voices: Arabic (Egypt) `ar-EG-ShakirNeural` (male) and `ar-EG-SalmaNeural` (female); English (US) `en-US-GuyNeural`, `en-US-AriaNeural`, `en-US-JennyNeural`. Run `--list-voices` to confirm what is currently available.
+- Tune with `--rate=-10%` (slower) and `--pitch=-5Hz`; keep the same voice and settings for every episode.
+- The optional `.vtt` subtitle file gives word/sentence timings that help sync animation and captions.
+- edge-tts is an unofficial client for Microsoft's online service: free and keyless, but check Microsoft's current terms before using it commercially, and have a fallback (Azure Speech, Piper or ElevenLabs).
+
+**Rules for any engine**
 - Choose language and accent deliberately (e.g. Arabic/Egyptian, English/American).
-- **Arabic: add diacritics** (hamza, sukun, shadda, harakat) to the script so pronunciation and dialect don't glitch.
+- **Arabic: add diacritics** (hamza, sukun, shadda, harakat) to the script so pronunciation and dialect don't glitch. This matters for edge-tts too.
 - **Listen to every generation fully.** Catch repeated words, garbled syllables, wrong stress. Regenerate bad takes.
-- Final audio durations drive the animation timing (time the animation to the audio, never the reverse).
-- **[Added]** Name files by shot: `vo_01.mp3`, `vo_02.mp3`; keep the same voice ID/settings across the whole series for consistency; keep an `audio/` folder with `vo/`, `sfx/`.
+- Final audio durations drive the animation timing (time the animation to the audio, never the reverse). Measure with `ffprobe -v error -show_entries format=duration -of csv=p=0 file.mp3`.
+- **[Added]** Name files by shot: `vo_01.mp3`, `vo_02.mp3`; keep an `audio/` folder with `vo/`, `sfx/`.
 - **[Added]** Faceless/voiceless variant: the host also ran a no-voice English channel; for pure visual comedy skip VO and use on-screen text + SFX.
+- **[Added]** HyperFrames' own CLI also lists `tts` and `transcribe` helpers; check `npx hyperframes --help` and its docs for what your version supports.
 
 ---
 
@@ -200,7 +226,7 @@ The channel skill should contain: 5 hex colors, stroke/shadow rules, head-to-bod
 - [ ] Hero still approved (red accent hero, muted world)
 - [ ] Room populated and props/text checked
 - [ ] Storyboard stills approved, one action per shot
-- [ ] VO generated, diacritics added (Arabic), every clip listened to
+- [ ] VO generated (edge-tts free or ElevenLabs), diacritics added (Arabic), every clip listened to
 - [ ] Animation timed to audio; easing everywhere; feet planted
 - [ ] Contact-sheet audit run and defects fixed
 - [ ] Camera: varied shots + slow push-ins; desaturation beat
@@ -213,7 +239,7 @@ The channel skill should contain: 5 hex colors, stroke/shadow rules, head-to-bod
 
 ## 10. [Added] Publishing, growth, and cost notes
 
-- **Cost in the tutorial:** roughly $26/month (the agent Pro ~$20 + ElevenLabs Starter ~$6). Verify current prices.
+- **Cost in the tutorial:** roughly $26/month (Claude Pro ~$20 + ElevenLabs Starter ~$6). **[Added]** With edge-tts the voiceover is free, so the only paid piece is your coding-agent plan. Verify current prices.
 - **Claimed results (the host's own, treat as anecdotes, not guarantees):** a faceless channel monetized in about five weeks, 1.8M+ views, about $2,155 ad revenue in the first 12 days after monetization with roughly 55% from a single video; the first 1M+ views earned $0 because YouTube monetization (1,000 subscribers and 4,000 watch hours) wasn't approved yet; about 1 in 5 videos outperformed the average; one early video got ~1,000 views while a later one reached ~330,000 after improving characters, setting, walk cycle, and camera angles.
 - Expect variance: a few videos carry most views. Ship consistently, iterate on quality.
 - **Hook in the first 2 seconds**: open on the conflict (blank exam, one minute left).
